@@ -1,24 +1,127 @@
-'use client';
-
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { notFound } from 'next/navigation';
+import JsonLd from '../../components/JsonLd';
+import { siteConfig } from '../../config/site';
 import { cabinas } from '../../data/sitio';
 
-export default function CabinaDetailPage() {
-  const params = useParams<{ id: string }>();
-  const cabina = cabinas.find((item) => item.id === params.id) ?? cabinas[0];
+type CabinaDetailPageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export function generateStaticParams() {
+  return cabinas.map((cabina) => ({ id: cabina.id }));
+}
+
+export async function generateMetadata({
+  params,
+}: CabinaDetailPageProps): Promise<Metadata> {
+  const { id } = await params;
+  const cabina = cabinas.find((item) => item.id === id);
 
   if (!cabina) {
-    return (
-      <main className="detail-state">
-        <Link href="/#cabinas">- Volver a cabinas</Link>
-        <p>No encontramos esta cabina.</p>
-      </main>
-    );
+    return {
+      title: 'Alojamiento no encontrado',
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
   }
+
+  const canonical = `/cabinas/${cabina.id}`;
+  const image = cabina.imagenes[0] ?? siteConfig.defaultImage;
+  const description =
+    `${cabina.nombre} en Playa Lagarto, Guanacaste. ` +
+    `${cabina.descripcion} Servicios: ${cabina.servicios.join(', ')}.`;
+
+  return {
+    title: `${cabina.nombre} en Playa Lagarto`,
+    description,
+    alternates: {
+      canonical,
+    },
+    openGraph: {
+      type: 'website',
+      locale: siteConfig.locale,
+      url: canonical,
+      siteName: siteConfig.name,
+      title: `${cabina.nombre} en Playa Lagarto`,
+      description,
+      images: [image],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${cabina.nombre} en Playa Lagarto`,
+      description,
+      images: [image],
+    },
+  };
+}
+
+export default async function CabinaDetailPage({
+  params,
+}: CabinaDetailPageProps) {
+  const { id } = await params;
+  const cabina = cabinas.find((item) => item.id === id);
+
+  if (!cabina) {
+    notFound();
+  }
+
+  const pageUrl = `${siteConfig.officialUrl}/cabinas/${cabina.id}`;
+  const accommodation = {
+    '@context': 'https://schema.org',
+    '@type': 'Accommodation',
+    '@id': `${pageUrl}#accommodation`,
+    name: cabina.nombre,
+    description: cabina.descripcion,
+    url: pageUrl,
+    image: cabina.imagenes.map((image) => `${siteConfig.officialUrl}${image}`),
+    numberOfRooms: cabina.habitaciones,
+    occupancy: {
+      '@type': 'QuantitativeValue',
+      maxValue: cabina.capacidad,
+      unitText: 'Huéspedes',
+    },
+    amenityFeature: cabina.servicios.map((servicio) => ({
+      '@type': 'LocationFeatureSpecification',
+      name: servicio,
+      value: true,
+    })),
+    containedInPlace: {
+      '@id': `${siteConfig.officialUrl}/#lodging`,
+    },
+  };
+  const breadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Inicio',
+        item: siteConfig.officialUrl,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Cabinas',
+        item: `${siteConfig.officialUrl}/cabinas`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: cabina.nombre,
+        item: pageUrl,
+      },
+    ],
+  };
 
   return (
     <main className="detail-page">
+      <JsonLd data={[accommodation, breadcrumb]} />
       <Link className="detail-back" href="/#cabinas">
         - Volver a cabinas
       </Link>
@@ -37,19 +140,25 @@ export default function CabinaDetailPage() {
       <section className="detail-gallery" aria-label={`Galeria de ${cabina.nombre}`}>
         <div
           className="detail-main-image"
-          style={{ backgroundImage: `url(${cabina.imagenes[0]})` }}
-          role="img"
-          aria-label={`${cabina.nombre}, fotografía principal`}
-        />
+        >
+          <Image
+            src={cabina.imagenes[0]}
+            alt={`${cabina.nombre}, fotografía principal`}
+            fill
+            sizes="(max-width: 720px) 100vw, 66vw"
+            priority
+          />
+        </div>
         <div className="detail-thumbs">
           {cabina.imagenes.slice(0, 3).map((image, index) => (
-            <div
-              key={`${cabina.id}-${index}`}
-              className="detail-thumb"
-              style={{ backgroundImage: `url(${image})` }}
-              role="img"
-              aria-label={`${cabina.nombre}, fotografía ${index + 2}`}
-            />
+            <div key={`${cabina.id}-${index}`} className="detail-thumb">
+              <Image
+                src={image}
+                alt={`${cabina.nombre}, fotografía ${index + 1}`}
+                fill
+                sizes="(max-width: 720px) 50vw, 33vw"
+              />
+            </div>
           ))}
         </div>
       </section>

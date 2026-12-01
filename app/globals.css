@@ -1152,11 +1152,18 @@ h3 {
   background-size: cover;
   background-position: center;
   min-height: 280px;
+  position: relative;
+  overflow: hidden;
 }
 
 .detail-main-image {
   min-height: 520px;
   border-radius: 22px;
+}
+
+.detail-main-image img,
+.detail-thumb img {
+  object-fit: cover;
 }
 
 .detail-thumbs {
